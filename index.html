@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Imagine – Tab Transition</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    /* ── Hard reset — zero border-radius everywhere ── */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html, body {
+      height: 100%;
+      background: #FBFAF8;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      color: #111111;
+    }
+
+    #root {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      background: #FBFAF8;
+    }
+
+    /* ─────────────────────────────────────────
+       HEADER
+    ───────────────────────────────────────── */
+    .header {
+      flex-shrink: 0;
+      display: block;
+      width: 100%;
+    }
+
+    .header img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* ─────────────────────────────────────────
+       HEADING
+    ───────────────────────────────────────── */
+    .heading-section {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+      padding: 32px 32px 24px;
+      background: #FBFAF8;
+    }
+
+    .heading-section img {
+      display: block;
+      height: 80px;
+      width: auto;
+    }
+
+    /* ─────────────────────────────────────────
+       TAB BAR
+    ───────────────────────────────────────── */
+    .tab-bar-wrapper {
+      flex-shrink: 0;
+      position: relative;
+      border-bottom: 1px solid #E8EAED;
+    }
+
+    .tab-bar {
+      display: flex;
+      justify-content: center;
+      gap: 0;
+    }
+
+    .tab {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 12px 24px 13px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      position: relative;
+    }
+
+    .tab-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: #111111;
+      line-height: 1;
+    }
+
+    /* Icon container for crossfade */
+    .tab-icon-wrap {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .tab-icon-wrap img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
+
+    /* Sliding 2px indicator */
+    .tab-indicator {
+      position: absolute;
+      bottom: -1px;
+      height: 2px;
+      background: #111111;
+      transition: left 320ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                  width 320ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      z-index: 1;
+    }
+
+    /* ─────────────────────────────────────────
+       GRID AREA
+    ───────────────────────────────────────── */
+    .grid-area {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .grid-scroll {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      padding: 16px 32px 200px;
+      background: #ffffff;
+      scrollbar-width: thin;
+      scrollbar-color: #D0D0D0 transparent;
+    }
+    .grid-scroll::-webkit-scrollbar { width: 6px; }
+    .grid-scroll::-webkit-scrollbar-track { background: transparent; }
+    .grid-scroll::-webkit-scrollbar-thumb { background: #D0D0D0; }
+
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .image-card {
+      aspect-ratio: 1;
+      overflow: hidden;
+      background: #E8E8E8;
+      position: relative;
+    }
+
+    .image-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* ─────────────────────────────────────────
+       SHIMMER
+    ───────────────────────────────────────── */
+    @keyframes shimmer-sweep {
+      0%   { background-position: 100% center; }
+      100% { background-position: -100% center; }
+    }
+
+    .shimmer-card {
+      aspect-ratio: 1;
+      background: linear-gradient(
+        90deg,
+        #EFEFEF 0%,
+        #E2E2E2 40%,
+        #EFEFEF 60%,
+        #EFEFEF 100%
+      );
+      background-size: 300% 100%;
+      animation: shimmer-sweep 2.2s ease-in-out infinite;
+    }
+
+    /* ─────────────────────────────────────────
+       PROMPT BOX
+    ───────────────────────────────────────── */
+    .prompt-box {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 680px;
+      height: 116px;
+      background: #ffffff;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.10), 0 2px 12px rgba(0, 0, 0, 0.06);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 32px;
+      z-index: 100;
+    }
+
+    .prompt-text-row {
+      display: flex;
+      align-items: center;
+      min-height: 22px;
+      overflow: visible;
+    }
+
+    .prompt-static {
+      font-size: 15px;
+      color: #999999;
+      letter-spacing: -0.1px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Clip container for the slide animation */
+    .prompt-suffix-clip {
+      display: inline-block;
+      overflow: hidden;
+      height: 1.3em;
+      vertical-align: middle;
+      margin-left: 0.3em;
+    }
+
+    @keyframes word-in {
+      0%   { transform: translateY(105%); opacity: 0; }
+      14%  { transform: translateY(0);    opacity: 1; }
+      86%  { transform: translateY(0);    opacity: 1; }
+      100% { transform: translateY(-105%); opacity: 0; }
+    }
+
+    .prompt-suffix {
+      font-size: 15px;
+      color: #1a7f5a;
+      letter-spacing: -0.1px;
+      white-space: nowrap;
+      display: block;
+      line-height: 1.3em;
+      animation: word-in 2800ms ease forwards;
+    }
+
+    /* Dice prompt — no clip, just fades with the row */
+    .prompt-dice {
+      font-size: 15px;
+      color: #011124;
+      letter-spacing: -0.1px;
+      white-space: nowrap;
+    }
+
+    .prompt-bottom-row {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+
+    .prompt-icon {
+      /* SVG canvas is 56×56; visible circle is 32×32 (12px transparent padding each side).
+         Render at 56px so circle appears at its designed 32px.
+         margin-right: -16px gives exactly 8px gap between the two circles. */
+      width: 56px;
+      height: 56px;
+      display: block;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-right: -16px;
+    }
+
+    /* first-icon alignment handled via inline style in JSX */
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useLayoutEffect, useCallback } = React;
+
+/* ──────────────────────────────────────────
+   CONSTANTS
+────────────────────────────────────────── */
+const STAGGER = [0, 80, 160, 240, 0, 80, 160, 240];
+
+const EXPLORE_IMGS = Array.from({ length: 8 }, (_, i) =>
+  `components/image-explore0${i + 1}.png`
+);
+const MYPHOTOS_IMGS = Array.from({ length: 8 }, (_, i) =>
+  `components/image-myphotos 0${i + 1}.png`
+);
+
+const SUFFIXES = [
+  "as Santa Claus",
+  "as Superwoman",
+  "as a comic artist",
+  "as a teacher",
+  "at the Eiffel Tower",
+  "as an astronaut",
+];
+
+// Full prompts generated by the dice button
+const DICE_PROMPTS = [
+  "Create a picture of me in a santa outfit with christmas background",
+  "Make me look like a 90s pop star performing on stage",
+  "Create a photo of me as a chef in a Michelin star kitchen",
+  "Place me on a beach in Malibu at golden hour",
+  "Create a photo of me as a renaissance oil painting portrait",
+  "Make me look like an astronaut floating in deep space",
+  "Place me hiking at the snowy summit of the Alps",
+  "Create a photo of me in a cozy Parisian café in autumn",
+  "Make me a wizard casting spells in an enchanted forest",
+  "Create a photo of me at the top of the Eiffel Tower at night",
+  "Place me in a futuristic cyberpunk city at midnight",
+  "Make me look like a pirate captain on the high seas",
+];
+
+const TABS = [
+  {
+    label: 'Explore',
+    selected:   'icons/explore-selected.svg',
+    unselected: 'icons/explore-unselected.svg',
+  },
+  {
+    label: 'My Photos',
+    selected:   'icons/myphotos-selected.svg',
+    unselected: 'icons/myphotos-unselected.svg',
+  },
+];
+
+/* ──────────────────────────────────────────
+   (WordRotator removed — logic lives in PromptBox)
+────────────────────────────────────────── */
+
+/* ──────────────────────────────────────────
+   HEADER
+────────────────────────────────────────── */
+function Header() {
+  return (
+    <div className="header">
+      <img src="components/header.png" alt="Imagine" draggable="false" />
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────
+   HEADING
+────────────────────────────────────────── */
+function Heading() {
+  return (
+    <div className="heading-section">
+      <img src="components/heading.png" alt="Imagine — yourself in Any look. Any place." draggable="false" />
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────
+   TAB BAR
+────────────────────────────────────────── */
+function TabBar({ activeTab, onTabPress }) {
+  const tabRefs      = [useRef(null), useRef(null)];
+  const [indicator, setIndicator] = useState({ left: 0, width: 0 });
+  const initialised  = useRef(false);
+
+  useLayoutEffect(() => {
+    const el = tabRefs[activeTab].current;
+    if (!el) return;
+    initialised.current = true;
+    setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [activeTab]);
+
+  return (
+    <div className="tab-bar-wrapper">
+      <div className="tab-bar">
+        {TABS.map((tab, i) => (
+          <div
+            key={tab.label}
+            ref={tabRefs[i]}
+            className="tab"
+            onClick={() => onTabPress(i)}
+            role="tab"
+            aria-selected={activeTab === i}
+          >
+            {/* Crossfade icon: both SVGs stacked, opacity driven by activeTab */}
+            <div className="tab-icon-wrap">
+              <img
+                src={tab.unselected}
+                alt=""
+                draggable="false"
+                style={{
+                  opacity:    activeTab === i ? 0 : 1,
+                  transition: 'opacity 200ms ease',
+                }}
+              />
+              <img
+                src={tab.selected}
+                alt=""
+                draggable="false"
+                style={{
+                  opacity:    activeTab === i ? 1 : 0,
+                  transition: 'opacity 200ms ease',
+                }}
+              />
+            </div>
+            <span className="tab-label">{tab.label}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Sliding indicator */}
+      <div
+        className="tab-indicator"
+        style={{ left: indicator.left, width: indicator.width }}
+      />
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────
+   SHIMMER OVERLAY
+────────────────────────────────────────── */
+function ShimmerOverlay({ opacity, transitionDuration }) {
+  return (
+    <div
+      style={{
+        position:      'absolute',
+        inset:         0,
+        padding:       '16px 32px',
+        pointerEvents: 'none',
+        opacity,
+        transition:    `opacity ${transitionDuration}ms ease`,
+        zIndex:        2,
+        background:    '#ffffff',
+      }}
+    >
+      <div className="image-grid">
+        {STAGGER.map((delay, i) => (
+          <div
+            key={i}
+            className="shimmer-card"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────
+   PROMPT BOX
+   — auto-cycles suffix every 2.8s (instant swap, background)
+   — dice click replaces the ENTIRE prompt line with a new full
+     sentence; fades the whole row out (180ms) → swaps → fades in (220ms)
+────────────────────────────────────────── */
+function PromptBox() {
+  const [suffixIdx,  setSuffixIdx]  = useState(0);
+  const [dicePrompt, setDicePrompt] = useState(null); // null = auto mode
+  const [rowOpacity, setRowOpacity] = useState(1);
+  const suffixIdxRef  = useRef(0);
+  const diceIdxRef    = useRef(-1);
+  const diceBusyRef   = useRef(false);
+
+  // Auto-cycle suffix (instant, unrelated to dice animation)
+  useEffect(() => {
+    const id = setInterval(() => {
+      suffixIdxRef.current = (suffixIdxRef.current + 1) % SUFFIXES.length;
+      setSuffixIdx(suffixIdxRef.current);
+    }, 2800);
+    return () => clearInterval(id);
+  }, []);
+
+  // Dice: fade out entire row → swap full prompt → fade in
+  const handleDice = useCallback(() => {
+    if (diceBusyRef.current) return;
+    diceBusyRef.current = true;
+
+    // Pick a prompt different from the current one
+    let next;
+    do { next = Math.floor(Math.random() * DICE_PROMPTS.length); }
+    while (next === diceIdxRef.current && DICE_PROMPTS.length > 1);
+
+    setRowOpacity(0); // fade out (180ms via CSS)
+    setTimeout(() => {
+      diceIdxRef.current = next;
+      setDicePrompt(DICE_PROMPTS[next]);
+      setRowOpacity(1); // fade in (220ms via CSS)
+      setTimeout(() => { diceBusyRef.current = false; }, 220);
+    }, 180);
+  }, []);
+
+  return (
+    <div className="prompt-box">
+      {/* Opacity wraps the whole text row for the dice fade */}
+      <div
+        className="prompt-text-row"
+        style={{
+          opacity:    rowOpacity,
+          transition: rowOpacity === 0
+            ? 'opacity 180ms ease'
+            : 'opacity 220ms ease',
+        }}
+      >
+        {dicePrompt ? (
+          /* Dice mode: full fresh prompt in primary green, fades with row */
+          <span className="prompt-dice">{dicePrompt}</span>
+        ) : (
+          /* Auto mode: static grey + slide-animated green suffix */
+          <>
+            <span className="prompt-static">Create a photo of me</span>
+            <span className="prompt-suffix-clip">
+              <span key={suffixIdx} className="prompt-suffix">
+                {SUFFIXES[suffixIdx]}
+              </span>
+            </span>
+          </>
+        )}
+      </div>
+
+      <div className="prompt-bottom-row">
+        <img
+          className="prompt-icon"
+          src="icons/add photos.svg"
+          alt="Add photos"
+          draggable="false"
+          style={{ marginLeft: '-12px' }}
+        />
+        <img
+          className="prompt-icon"
+          src="icons/randome.svg"
+          alt="Randomize"
+          draggable="false"
+          onClick={handleDice}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────
+   APP — transition state machine
+   shimmerPhase: 'hidden' | 'entering' | 'holding' | 'exiting'
+
+   Timing:
+     t=0      → content out (200ms), shimmer entering (200ms)
+     t=200ms  → shimmer holding
+     t=2000ms → contentTab swap, shimmer exiting (300ms),
+                 content in (300ms)
+     t=2300ms → hidden, busy=false
+────────────────────────────────────────── */
+function App() {
+  const [activeTab,      setActiveTab]      = useState(0);
+  const [contentTab,     setContentTab]     = useState(0);
+  const [contentOpacity, setContentOpacity] = useState(1);
+  const [shimmerPhase,   setShimmerPhase]   = useState('hidden');
+  const timerRef = useRef(null);
+  const busyRef  = useRef(false);
+
+  const handleTabPress = (tab) => {
+    if (tab === activeTab || busyRef.current) return;
+    busyRef.current = true;
+    clearTimeout(timerRef.current);
+
+    // ① Indicator + icon crossfade: instant trigger (CSS handles 200ms)
+    setActiveTab(tab);
+
+    // ② Content fades out (200ms, handled by CSS transition)
+    setContentOpacity(0);
+
+    // ③ Shimmer fades in (200ms)
+    setShimmerPhase('entering');
+
+    // t=200ms: shimmer fully opaque → hold
+    timerRef.current = setTimeout(() => {
+      setShimmerPhase('holding');
+
+      // t=200+1800=2000ms: swap content, start crossfade out (300ms)
+      timerRef.current = setTimeout(() => {
+        setContentTab(tab);           // swap while shimmer covers
+        setShimmerPhase('exiting');   // shimmer fades out 300ms
+        setContentOpacity(1);         // content fades in 300ms
+
+        // t=2300ms: done
+        timerRef.current = setTimeout(() => {
+          setShimmerPhase('hidden');
+          busyRef.current = false;
+        }, 300);
+      }, 1800);
+    }, 200);
+  };
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const images = contentTab === 0 ? EXPLORE_IMGS : MYPHOTOS_IMGS;
+
+  const shimmerOpacity  = (shimmerPhase === 'entering' || shimmerPhase === 'holding') ? 1 : 0;
+  const shimmerDuration = shimmerPhase === 'entering' ? 200 : 300;
+
+  // Content transition: fade out instantly (no transition), fade in over 300ms
+  const contentTransition = contentOpacity === 1
+    ? 'opacity 300ms ease'
+    : 'opacity 200ms ease';
+
+  return (
+    <>
+      <Header/>
+      <Heading/>
+      <TabBar activeTab={activeTab} onTabPress={handleTabPress}/>
+
+      {/* Grid + shimmer overlay */}
+      <div className="grid-area">
+        <div className="grid-scroll">
+          <div
+            className="image-grid"
+            style={{
+              opacity:    contentOpacity,
+              transition: contentTransition,
+            }}
+          >
+            {images.map(src => (
+              <div key={src} className="image-card">
+                <img src={src} alt="" loading="lazy" draggable="false"/>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {shimmerPhase !== 'hidden' && (
+          <ShimmerOverlay
+            opacity={shimmerOpacity}
+            transitionDuration={shimmerDuration}
+          />
+        )}
+      </div>
+
+      <PromptBox/>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
